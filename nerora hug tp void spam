@@ -1,0 +1,275 @@
+-- Hug Troll Script with GUI + Void Protection + Auto Throw
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local cooldowns = {}
+
+-- Settings
+local hugRange = 8
+local teleportDistance = 5000
+local cooldownTime = 5
+local voidThreshold = -100  -- Y level considered "void"
+local savedPosition = Vector3.new(0, 10, 0)  -- fallback safe position
+
+-- =====================
+--        GUI
+-- =====================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "HugTrollGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player.PlayerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 220, 0, 270)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -135)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
+
+-- Title bar
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 35)
+titleBar.BackgroundColor3 = Color3.fromRGB(255, 75, 75)
+titleBar.BorderSizePixel = 0
+titleBar.Parent = mainFrame
+Instance.new("UICorner", titleBar).CornerRadius = UDim.new(0, 10)
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, 0, 1, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "🤗 Hug Troller"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.TextScaled = true
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.Parent = titleBar
+
+-- Status label
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, 0, 0, 30)
+statusLabel.Position = UDim2.new(0, 0, 0, 45)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Status: OFF"
+statusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
+statusLabel.TextScaled = true
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.Parent = mainFrame
+
+-- Toggle button
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0.8, 0, 0, 40)
+toggleBtn.Position = UDim2.new(0.1, 0, 0, 80)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(255, 75, 75)
+toggleBtn.Text = "Enable"
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.TextScaled = true
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.BorderSizePixel = 0
+toggleBtn.Parent = mainFrame
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 8)
+
+-- Cooldown label
+local cooldownLabel = Instance.new("TextLabel")
+cooldownLabel.Size = UDim2.new(1, 0, 0, 25)
+cooldownLabel.Position = UDim2.new(0, 0, 0, 130)
+cooldownLabel.BackgroundTransparency = 1
+cooldownLabel.Text = "Cooldown: " .. cooldownTime .. "s"
+cooldownLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+cooldownLabel.TextScaled = true
+cooldownLabel.Font = Enum.Font.Gotham
+cooldownLabel.Parent = mainFrame
+
+-- Cooldown - button
+local minusBtn = Instance.new("TextButton")
+minusBtn.Size = UDim2.new(0, 30, 0, 25)
+minusBtn.Position = UDim2.new(0, 10, 0, 158)
+minusBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+minusBtn.Text = "-"
+minusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+minusBtn.TextScaled = true
+minusBtn.Font = Enum.Font.GothamBold
+minusBtn.BorderSizePixel = 0
+minusBtn.Parent = mainFrame
+Instance.new("UICorner", minusBtn).CornerRadius = UDim.new(0, 6)
+
+-- Cooldown + button
+local plusBtn = Instance.new("TextButton")
+plusBtn.Size = UDim2.new(0, 30, 0, 25)
+plusBtn.Position = UDim2.new(1, -40, 0, 158)
+plusBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+plusBtn.Text = "+"
+plusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+plusBtn.TextScaled = true
+plusBtn.Font = Enum.Font.GothamBold
+plusBtn.BorderSizePixel = 0
+plusBtn.Parent = mainFrame
+Instance.new("UICorner", plusBtn).CornerRadius = UDim.new(0, 6)
+
+-- Void Protection toggle
+local voidProtectBtn = Instance.new("TextButton")
+voidProtectBtn.Size = UDim2.new(0.8, 0, 0, 35)
+voidProtectBtn.Position = UDim2.new(0.1, 0, 0, 195)
+voidProtectBtn.BackgroundColor3 = Color3.fromRGB(255, 75, 75)
+voidProtectBtn.Text = "🛡️ Void Protect: OFF"
+voidProtectBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+voidProtectBtn.TextScaled = true
+voidProtectBtn.Font = Enum.Font.GothamBold
+voidProtectBtn.BorderSizePixel = 0
+voidProtectBtn.Parent = mainFrame
+Instance.new("UICorner", voidProtectBtn).CornerRadius = UDim.new(0, 8)
+
+-- Auto Throw toggle
+local autoThrowBtn = Instance.new("TextButton")
+autoThrowBtn.Size = UDim2.new(0.8, 0, 0, 35)
+autoThrowBtn.Position = UDim2.new(0.1, 0, 0, 235)
+autoThrowBtn.BackgroundColor3 = Color3.fromRGB(255, 75, 75)
+autoThrowBtn.Text = "🌀 Auto Throw: OFF"
+autoThrowBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+autoThrowBtn.TextScaled = true
+autoThrowBtn.Font = Enum.Font.GothamBold
+autoThrowBtn.BorderSizePixel = 0
+autoThrowBtn.Parent = mainFrame
+Instance.new("UICorner", autoThrowBtn).CornerRadius = UDim.new(0, 8)
+
+-- Resize frame to fit
+mainFrame.Size = UDim2.new(0, 220, 0, 285)
+
+-- =====================
+--       STATE
+-- =====================
+local enabled = false
+local voidProtectEnabled = false
+local autoThrowEnabled = false
+
+-- =====================
+--      BUTTONS
+-- =====================
+local function updateCooldownLabel()
+    cooldownLabel.Text = "Cooldown: " .. cooldownTime .. "s"
+end
+
+minusBtn.MouseButton1Click:Connect(function()
+    if cooldownTime > 1 then
+        cooldownTime = cooldownTime - 1
+        updateCooldownLabel()
+    end
+end)
+
+plusBtn.MouseButton1Click:Connect(function()
+    cooldownTime = cooldownTime + 1
+    updateCooldownLabel()
+end)
+
+toggleBtn.MouseButton1Click:Connect(function()
+    enabled = not enabled
+    if enabled then
+        toggleBtn.Text = "Disable"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(75, 200, 75)
+        statusLabel.Text = "Status: ON"
+        statusLabel.TextColor3 = Color3.fromRGB(75, 255, 75)
+    else
+        toggleBtn.Text = "Enable"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(255, 75, 75)
+        statusLabel.Text = "Status: OFF"
+        statusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
+    end
+end)
+
+voidProtectBtn.MouseButton1Click:Connect(function()
+    voidProtectEnabled = not voidProtectEnabled
+    if voidProtectEnabled then
+        voidProtectBtn.Text = "🛡️ Void Protect: ON"
+        voidProtectBtn.BackgroundColor3 = Color3.fromRGB(75, 200, 75)
+    else
+        voidProtectBtn.Text = "🛡️ Void Protect: OFF"
+        voidProtectBtn.BackgroundColor3 = Color3.fromRGB(255, 75, 75)
+    end
+end)
+
+autoThrowBtn.MouseButton1Click:Connect(function()
+    autoThrowEnabled = not autoThrowEnabled
+    if autoThrowEnabled then
+        autoThrowBtn.Text = "🌀 Auto Throw: ON"
+        autoThrowBtn.BackgroundColor3 = Color3.fromRGB(75, 200, 75)
+    else
+        autoThrowBtn.Text = "🌀 Auto Throw: OFF"
+        autoThrowBtn.BackgroundColor3 = Color3.fromRGB(255, 75, 75)
+    end
+end)
+
+-- =====================
+--       LOGIC
+-- =====================
+local function getRandomFarPosition(root)
+    local angle = math.random() * 2 * math.pi
+    local dist = teleportDistance + math.random(0, 2000)
+    local x = root.Position.X + math.cos(angle) * dist
+    local z = root.Position.Z + math.sin(angle) * dist
+    local y = math.random(50, 200)
+    return Vector3.new(x, y, z)
+end
+
+local function trollTeleport(targetPlayer, myRoot)
+    local targetChar = targetPlayer.Character
+    if not targetChar then return end
+    local targetRoot = targetChar:FindFirstChild("HumanoidRootPart")
+    if not targetRoot then return end
+    targetRoot.CFrame = CFrame.new(getRandomFarPosition(myRoot))
+    print("Trolled " .. targetPlayer.Name)
+end
+
+local function isInVoid(position)
+    return position.Y < voidThreshold
+end
+
+RunService.Heartbeat:Connect(function()
+    local character = player.Character
+    if not character then return end
+    local rootPart = character:FindFirstChild("HumanoidRootPart")
+    if not rootPart then return end
+
+    -- Save last safe position above void
+    if rootPart.Position.Y >= voidThreshold then
+        savedPosition = rootPart.Position
+    end
+
+    -- Void protect: teleport yourself back if you fall in
+    if voidProtectEnabled and isInVoid(rootPart.Position) then
+        rootPart.CFrame = CFrame.new(savedPosition + Vector3.new(0, 5, 0))
+        print("Void protect triggered! Teleported back to safety.")
+    end
+
+    if not enabled then return end
+
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+        if otherPlayer == player then continue end
+        local otherChar = otherPlayer.Character
+        if not otherChar then continue end
+        local otherRoot = otherChar:FindFirstChild("HumanoidRootPart")
+        if not otherRoot then continue end
+
+        local distance = (rootPart.Position - otherRoot.Position).Magnitude
+        local now = tick()
+        local onCooldown = cooldowns[otherPlayer.Name] and now - cooldowns[otherPlayer.Name] <= cooldownTime
+
+        -- Auto throw: if they're already in the void, fling them further
+        if autoThrowEnabled and isInVoid(otherRoot.Position) then
+            if not onCooldown then
+                cooldowns[otherPlayer.Name] = now
+                otherRoot.CFrame = CFrame.new(getRandomFarPosition(rootPart))
+                print("Auto threw " .. otherPlayer.Name .. " from void!")
+            end
+        end
+
+        -- Normal hug troll
+        if distance <= hugRange and not onCooldown then
+            cooldowns[otherPlayer.Name] = now
+            trollTeleport(otherPlayer, rootPart)
+        end
+    end
+end)
+
+print("Hug Troll GUI loaded!")
